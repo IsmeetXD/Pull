@@ -1,0 +1,258 @@
+package com.ismeetxd.pull.ui.page.settings
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.EnergySavingsLeaf
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.SettingsApplications
+import androidx.compose.material.icons.rounded.SignalCellular4Bar
+import androidx.compose.material.icons.rounded.SignalWifi4Bar
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material.icons.rounded.ViewComfy
+import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.ismeetxd.pull.App
+import com.ismeetxd.pull.R
+import com.ismeetxd.pull.ui.common.Route
+import com.ismeetxd.pull.ui.common.intState
+import com.ismeetxd.pull.ui.component.BackButton
+import com.ismeetxd.pull.ui.component.PreferencesHintCard
+import com.ismeetxd.pull.ui.component.SettingItem
+import com.ismeetxd.pull.util.EXTRACT_AUDIO
+import com.ismeetxd.pull.util.PreferenceUtil.getBoolean
+import com.ismeetxd.pull.util.PreferenceUtil.updateInt
+import com.ismeetxd.pull.util.SHOW_SPONSOR_MSG
+
+@SuppressLint("BatteryLife")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsPage(onNavigateBack: () -> Unit, onNavigateTo: (String) -> Unit) {
+    val context = LocalContext.current
+    val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+    var showBatteryHint by remember {
+        mutableStateOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                !pm.isIgnoringBatteryOptimizations(context.packageName)
+            } else {
+                false
+            }
+        )
+    }
+    val intent =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+        } else {
+            Intent()
+        }
+    val isActivityAvailable: Boolean =
+        if (Build.VERSION.SDK_INT < 23) false
+        else if (Build.VERSION.SDK_INT < 33)
+            context.packageManager
+                .queryIntentActivities(intent, PackageManager.MATCH_ALL)
+                .isNotEmpty()
+        else
+            context.packageManager
+                .queryIntentActivities(
+                    intent,
+                    PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY.toLong()),
+                )
+                .isNotEmpty()
+
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                showBatteryHint = !pm.isIgnoringBatteryOptimizations(context.packageName)
+            }
+        }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    val showSponsorMessage by SHOW_SPONSOR_MSG.intState
+
+    LaunchedEffect(Unit) { SHOW_SPONSOR_MSG.updateInt(showSponsorMessage + 1) }
+
+    val typography = MaterialTheme.typography
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            val overrideTypography =
+                remember(typography) { typography.copy(headlineMedium = typography.displaySmall) }
+
+            MaterialTheme(typography = overrideTypography) {
+                LargeTopAppBar(
+                    title = { Text(text = stringResource(id = R.string.settings)) },
+                    navigationIcon = { BackButton(onNavigateBack) },
+                    scrollBehavior = scrollBehavior,
+                    expandedHeight = TopAppBarDefaults.LargeAppBarExpandedHeight + 24.dp,
+                )
+            }
+        },
+    ) {
+        LazyColumn(modifier = Modifier, contentPadding = it) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                item {
+                    AnimatedVisibility(
+                        visible = showBatteryHint && isActivityAvailable,
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        PreferencesHintCard(
+                            title = stringResource(R.string.battery_configuration),
+                            icon = Icons.Rounded.EnergySavingsLeaf,
+                            description = stringResource(R.string.battery_configuration_desc),
+                        ) {
+                            launcher.launch(intent)
+                            showBatteryHint =
+                                !pm.isIgnoringBatteryOptimizations(context.packageName)
+                        }
+                    }
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.general_settings),
+                    description = stringResource(id = R.string.general_settings_desc),
+                    icon = Icons.Rounded.SettingsApplications,
+                ) {
+                    onNavigateTo(Route.GENERAL_DOWNLOAD_PREFERENCES)
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.download_directory),
+                    description = stringResource(id = R.string.download_directory_desc),
+                    icon = Icons.Rounded.Folder,
+                ) {
+                    onNavigateTo(Route.DOWNLOAD_DIRECTORY)
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.format),
+                    description = stringResource(id = R.string.format_settings_desc),
+                    icon =
+                        if (EXTRACT_AUDIO.getBoolean()) Icons.Rounded.AudioFile
+                        else Icons.Rounded.VideoFile,
+                ) {
+                    onNavigateTo(Route.DOWNLOAD_FORMAT)
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.network),
+                    description = stringResource(id = R.string.network_settings_desc),
+                    icon =
+                        if (App.connectivityManager.isActiveNetworkMetered)
+                            Icons.Rounded.SignalCellular4Bar
+                        else Icons.Rounded.SignalWifi4Bar,
+                ) {
+                    onNavigateTo(Route.NETWORK_PREFERENCES)
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.look_and_feel),
+                    description = stringResource(id = R.string.display_settings),
+                    icon = Icons.Rounded.Palette,
+                ) {
+                    onNavigateTo(Route.APPEARANCE)
+                }
+            }
+            item {
+                SettingItem(
+                    title = stringResource(id = R.string.interface_and_interaction),
+                    description = stringResource(id = R.string.settings_before_download),
+                    icon = Icons.Rounded.ViewComfy,
+                ) {
+                    onNavigateTo(Route.INTERACTION)
+                }
+            }
+            item {
+                androidx.compose.foundation.layout.Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    androidx.compose.material3.HorizontalDivider()
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+                    ) {
+                        androidx.compose.foundation.Image(
+                            painter = androidx.compose.ui.res.painterResource(id = R.drawable.pull),
+                            contentDescription = stringResource(id = R.string.app_name),
+                            modifier = Modifier
+                                .height(40.dp)
+                                .width(40.dp)
+                        )
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = "About Pull",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "Pull makes it incredibly easy to download videos and music from your favorite websites straight to your device! Just copy a video link and open the app, or use the 'Share' button from any app directly to Pull. Choose your preferred quality, and Pull will handle the rest in the background.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(16.dp))
+                    androidx.compose.material3.Button(
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/IsmeetXD/Pull"))
+                            context.startActivity(intent)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Rounded.Star, contentDescription = "Star on GitHub")
+                        androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+                        Text("Star this project on GitHub!")
+                    }
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(32.dp))
+                }
+            }
+        }
+    }
+}
